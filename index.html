@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>おならで閉めろ！窓パタン（風読みスナイプ修正版）</title>
+<style>
+  :root {
+    --bg-sky-top: #5ec2f2;
+    --bg-sky-bot: #bce9fc;
+    --hud-bg: rgba(20, 35, 50, 0.82);
+    --accent: #ffcc00;
+    --danger: #ff5555;
+    --safe: #4ce08a;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1b2838;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    height: 100%;
+    max-height: 920px;
+    background: linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-bot) 70%, #8cd17d 100%);
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(0,0,0,0.6);
+    display: flex;
+    flex-direction: column;
+  }
+  #error-bar {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: rgba(180, 20, 20, 0.92);
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 8px;
+    z-index: 9999;
+    word-break: break-all;
+  }
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .hud-box {
+    background: var(--hud-bg);
+    color: #fff;
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .hud-val {
+    font-size: 17px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-val.remain {
+    color: #7ee7ff;
+  }
+  #wind-box {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 150px;
+  }
+  #wind-arrow {
+    display: inline-block;
+    font-size: 18px;
+    transition: transform 0.25s ease;
+    color: #fff;
+  }
+  #wind-meter-bg {
+    width: 64px;
+    height: 8px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  #wind-meter-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    left: 50%;
+    background: var(--safe);
+    transition: all 0.2s linear;
+  }
+  #mute-btn {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--hud-bg);
+    color: #fff;
+    border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 14px;
+    font-weight: bold;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  #mute-btn:active { transform: scale(0.94); }
+
+  /* Canvas */
+  #game-canvas {
+    width: 100%;
+    flex: 1 1 auto;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Bottom On-Screen Controls */
+  #controls {
+    height: 76px;
+    background: rgba(20, 30, 40, 0.9);
+    border-top: 2px solid rgba(255,255,255,0.15);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    gap: 10px;
+    z-index: 20;
+  }
+  .ctrl-btn {
+    height: 56px;
+    border-radius: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    background: linear-gradient(180deg, #3c546e 0%, #26384b 100%);
+    color: #fff;
+    font-size: 20px;
+    font-weight: bold;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: 0 4px 0 #14202b;
+  }
+  .ctrl-btn:active, .ctrl-btn.active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #14202b;
+    filter: brightness(1.15);
+  }
+  #btn-left, #btn-right {
+    width: 82px;
+  }
+  #btn-fire {
+    flex: 1;
+    background: linear-gradient(180deg, #98d840 0%, #5da11f 100%);
+    border-color: #d8ff99;
+    box-shadow: 0 4px 0 #34600c;
+    font-size: 16px;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  #btn-fire small {
+    font-size: 11px;
+    opacity: 0.9;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 25, 38, 0.78);
+    backdrop-filter: blur(3px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    z-index: 50;
+    color: #fff;
+    text-align: center;
+  }
+  .overlay.hidden {
+    display: none;
+  }
+  .card {
+    background: rgba(25, 42, 60, 0.95);
+    border: 3px solid var(--accent);
+    border-radius: 18px;
+    padding: 22px 20px;
+    max-width: 390px;
+    width: 100%;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    color: var(--accent);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    line-height: 1.25;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #9edbff;
+    margin-bottom: 14px;
+    font-weight: bold;
+  }
+  .rules {
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.55;
+    background: rgba(0,0,0,0.28);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+  }
+  .rules ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+  .action-btn {
+    width: 100%;
+    padding: 14px 20px;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ffdf40 0%, #f09c00 100%);
+    color: #2b1a00;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #9e6100;
+    transition: transform 0.08s;
+  }
+  .action-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #9e6100;
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 14px 0 18px;
+  }
+  .stat-item {
+    background: rgba(0,0,0,0.3);
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: #b7d3e8;
+  }
+  .stat-value {
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--accent);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .best-badge {
+    display: inline-block;
+    background: #ff4757;
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <div id="error-bar"></div>
+
+  <div id="hud">
+    <div class="hud-box">
+      <span>TIME</span>
+      <span id="hud-time" class="hud-val">0.00</span>
+    </div>
+    <div class="hud-box">
+      <span>残り</span>
+      <span id="hud-remain" class="hud-val remain">20</span>
+      <span style="font-size:11px;opacity:0.8;">枚</span>
+    </div>
+    <div id="wind-box" class="hud-box">
+      <span id="wind-arrow">➡</span>
+      <div id="wind-meter-bg"><div id="wind-meter-fill"></div></div>
+      <span id="wind-speed" style="font-variant-numeric:tabular-nums;min-width:52px;text-align:right;">0.0m/s</span>
+    </div>
+    <button id="mute-btn" type="button" aria-label="ミュート切替">🔊 ON</button>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <div id="controls">
+    <button id="btn-left" class="ctrl-btn" type="button">◀</button>
+    <button id="btn-fire" class="ctrl-btn" type="button">
+      <span>発射 / 長押しチャージ</span>
+      <small>大おならで風軽減＆貫通</small>
+    </button>
+    <button id="btn-right" class="ctrl-btn" type="button">▶</button>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="card">
+      <h1>おならで閉めろ！窓パタン</h1>
+      <div class="subtitle">風読みスナイプ修正版・3×5マンション／20枚TA</div>
+      <div class="rules">
+        <ul>
+          <li><strong>ルール：</strong>開いた窓を<strong>20枚</strong>閉めるまでのタイムを競います。</li>
+          <li><strong>風読み：</strong>おならはゆっくり漂い、横風（最大±5.0m/s）で曲がります。頭上の点線ガイドで狙おう！</li>
+          <li><strong>チャージ：</strong>ボタン長押し（またはSpace長押し）で<strong>大おなら</strong>！風の影響を受けにくく広範囲・貫通。</li>
+          <li><strong>操作：</strong>PCは ←/→・A/D・Space/↑、スマホは画面ドラッグ＆下部ボタン。</li>
+        </ul>
+      </div>
+      <button id="start-btn" class="action-btn" type="button">スタート！</button>
+      <div id="title-best" style="margin-top:10px;font-size:12px;color:#b7d3e8;">自己ベスト: --.-- 秒</div>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="result-overlay" class="overlay hidden">
+    <div class="card">
+      <h1>20枚コンプリート！<span id="new-record-badge" class="best-badge" style="display:none;">NEW!</span></h1>
+      <div class="subtitle">全窓パタン達成！お疲れさまでした</div>
+      <div class="result-grid">
+        <div class="stat-item">
+          <div class="stat-label">クリアタイム</div>
+          <div id="res-time" class="stat-value">0.00秒</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">自己ベスト</div>
+          <div id="res-best" class="stat-value">--.--秒</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">最大コンボ</div>
+          <div id="res-combo" class="stat-value">0</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">スコア</div>
+          <div id="res-score" class="stat-value">0</div>
+        </div>
+      </div>
+      <button id="retry-btn" class="action-btn" type="button">もう一度遊ぶ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  // Global error reporting (non-fatal banner)
+  function showErrorBanner(msg) {
+    try {
+      var bar = document.getElementById("error-bar");
+      if (bar) {
+        bar.style.display = "block";
+        bar.textContent = "Error: " + msg;
+      }
+    } catch (_) {}
+  }
+  window.onerror = function(message, source, lineno) {
+    showErrorBanner(message + (lineno ? " (L" + lineno + ")" : ""));
+  };
+  window.addEventListener("unhandledrejection", function(e) {
+    showErrorBanner("Promise: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+  });
+
+  // Safe Web Audio API Wrapper
+  var Sound = {
+    ctx: null,
+    muted: false,
+    windGain: null,
+    windFilter: null,
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.initialized = true;
+        this.setupWindNoise();
+      } catch (_) {
+        this.ctx = null;
+      }
+    },
+    resume: function() {
+      try {
+        if (!this.ctx) this.init();
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(function() {});
+        }
+      } catch (_) {}
+    },
+    setupWindNoise: function() {
+      try {
+        if (!this.ctx) return;
+        var bufferSize = this.ctx.sampleRate * 2;
+        var buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        var data = buffer.getChannelData(0);
+        for (var i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        var noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+
+        var filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 350;
+        filter.Q.value = 1.8;
+
+        var gain = this.ctx.createGain();
+        gain.gain.value = 0;
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+
+        this.windFilter = filter;
+        this.windGain = gain;
+      } catch (_) {}
+    },
+    updateWind: function(absWind, isPlaying) {
+      try {
+        if (!this.ctx || !this.windGain || !this.windFilter) return;
+        var now = this.ctx.currentTime;
+        var targetVol = (this.muted || !isPlaying) ? 0 : Math.min(0.06, (absWind / 5.0) * 0.05);
+        this.windGain.gain.setTargetAtTime(targetVol, now, 0.25);
+        this.windFilter.frequency.setTargetAtTime(220 + absWind * 95, now, 0.25);
+      } catch (_) {}
+    },
+    playFart: function(isBig) {
+      try {
+        if (this.muted || !this.ctx) return;
+        var now = this.ctx.currentTime;
+        var osc = this.ctx.createOscillator();
+        var gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        var dur = isBig ? 0.36 : 0.2;
+        var startFreq = isBig ? 95 : 135;
+        var endFreq = isBig ? 42 : 68;
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+
+        // Vibrato / flutter for comedic fart feel
+        var lfo = this.ctx.createOscillator();
+        var lfoGain = this.ctx.createGain();
+        lfo.frequency.value = isBig ? 24 : 32;
+        lfoGain.gain.value = isBig ? 18 : 14;
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        lfo.start(now);
+        lfo.stop(now + dur);
+
+        var filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = isBig ? 420 : 580;
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(isBig ? 0.22 : 0.14, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      } catch (_) {}
+    },
+    playHit: function() {
+      try {
+        if (this.muted || !this.ctx) return;
+        var now = this.ctx.currentTime;
+        var osc = this.ctx.createOscillator();
+        var gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } catch (_) {}
+    },
+    playSlam: function() {
+      try {
+        if (this.muted || !this.ctx) return;
+        var now = this.ctx.currentTime;
+        // Short woody thud + pop
+        var osc = this.ctx.createOscillator();
+        var gain = this.ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } catch (_) {}
+    },
+    playClear: function() {
+      try {
+        if (this.muted || !this.ctx) return;
+        var notes = [523.25, 659.25, 783.99, 1046.5];
+        var now = this.ctx.currentTime;
+        for (var i = 0; i < notes.length; i++) {
+          var osc = this.ctx.createOscillator();
+          var gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = notes[i];
+          var t = now + i * 0.1;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        }
+      } catch (_) {}
+    },
+    toggleMute: function() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", function() {
+    var canvas = document.getElementById("game-canvas");
+    var ctx = canvas.getContext("2d");
+
+    var hudTime = document.getElementById("hud-time");
+    var hudRemain = document.getElementById("hud-remain");
+    var windArrow = document.getElementById("wind-arrow");
+    var windMeterFill = document.getElementById("wind-meter-fill");
+    var windSpeedEl = document.getElementById("wind-speed");
+    var muteBtn = document.getElementById("mute-btn");
+
+    var titleOverlay = document.getElementById("title-overlay");
+    var resultOverlay = document.getElementById("result-overlay");
+    var startBtn = document.getElementById("start-btn");
+    var retryBtn = document.getElementById("retry-btn");
+    var titleBest = document.getElementById("title-best");
+
+    var resTime = document.getElementById("res-time");
+    var resBest = document.getElementById("res-best");
+    var resCombo = document.getElementById("res-combo");
+    var resScore = document.getElementById("res-score");
+    var newRecordBadge = document.getElementById("new-record-badge");
+
+    var btnLeft = document.getElementById("btn-left");
+    var btnRight = document.getElementById("btn-right");
+    var btnFire = document.getElementById("btn-fire");
+
+    var STORAGE_KEY = "mado_patan_best_time_v2";
+    var TARGET_CLOSES = 20;
+    var COLS = 3;
+    var ROWS = 5;
+
+    var W = 480;
+    var H = 680;
+    var dpr = 1;
+
+    // Game State
+    var state = "title"; // "title" | "playing" | "result"
+    var elapsedTime = 0;
+    var closedCount = 0;
+    var score = 0;
+    var combo = 0;
+    var maxCombo = 0;
+    var bestTime = null;
+
+    // Wind State
+    var wind = 0;        // current m/s (-5.0 to +5.0)
+    var windTarget = 0;  // base target wind
+    var windTimer = 0;
+    var gustTimer = 0;
+    var gustOffset = 0;
+    var WIND_ACCEL_SCALE = 28; // px/s^2 per 1 m/s wind
+
+    // Player
+    var player = {
+      x: 240,
+      y: 620,
+      w: 38,
+      h: 48,
+      speed: 270,
+      charging: false,
+      charge: 0, // 0 to 1
+      recoil: 0
+    };
+
+    // Input
+    var keys = { left: false, right: false };
+    var pointerDragging = false;
+    var pointerTargetX = null;
+
+    // Entities
+    var windows = [];
+    var farts = [];
+    var particles = [];
+    var floatingTexts = [];
+    var clouds = [];
+    var leaves = [];
+    var windLines = [];
+    var spawnCooldown = 0.4;
+
+    // Load Best Time
+    function loadBestTime() {
+      try {
+        var v = localStorage.getItem(STORAGE_KEY);
+        if (v !== null) {
+          var num = parseFloat(v);
+          if (!isNaN(num) && num > 0) bestTime = num;
+        }
+      } catch (_) {}
+      updateBestDisplay();
+    }
+    function saveBestTime(t) {
+      try {
+        localStorage.setItem(STORAGE_KEY, t.toFixed(2));
+      } catch (_) {}
+    }
+    function updateBestDisplay() {
+      if (bestTime !== null) {
+        titleBest.textContent = "自己ベスト: " + bestTime.toFixed(2) + " 秒";
+      } else {
+        titleBest.textContent = "自己ベスト: --.-- 秒";
+      }
+    }
+
+    // Resize Canvas & Layout Building
+    function resizeCanvas() {
+      var rect = canvas.getBoundingClientRect();
+      W = Math.max(300, rect.width);
+      H = Math.max(400, rect.height);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      player.y = H - 38;
+      player.x = Math.max(24, Math.min(W - 24, player.x));
+
+      layoutWindows();
+    }
+
+    var building = { x: 0, y: 0, w: 0, h: 0 };
+    function layoutWindows() {
+      // Building centered with plenty of horizontal room around it for wind-reading shots
+      building.w = Math.min(W * 0.72, 330);
+      building.h = Math.min(H * 0.60, 410);
+      building.x = (W - building.w) / 2;
+      building.y = Math.max(82, H * 0.14);
+
+      var padX = building.w * 0.1;
+      var padY = building.h * 0.06;
+      var cellW = (building.w - padX * 2) / COLS;
+      var cellH = (building.h - padY * 2) / ROWS;
+
+      var existing = windows.length === COLS * ROWS;
+      if (!existing) {
+        windows = [];
+        for (var r = 0; r < ROWS; r++) {
+          for (var c = 0; c < COLS; c++) {
+            windows.push({
+              r: r, c: c,
+              x: 0, y: 0, w: 0, h: 0,
+              open: false,
+              openTimer: 0,
+              maxOpenTime: 9,
+              closingAnim: 0, // 0..1 when slammed shut
+              faceType: 0,
+              hitFlash: 0
+            });
+          }
+        }
+      }
+      for (var i = 0; i < windows.length; i++) {
+        var win = windows[i];
+        var ww = cellW * 0.78;
+        var wh = cellH * 0.76;
+        win.x = building.x + padX + win.c * cellW + (cellW - ww) / 2;
+        win.y = building.y + padY + win.r * cellH + (cellH - wh) / 2;
+        win.w = ww;
+        win.h = wh;
+      }
+    }
+
+    // Background Ambient Entities
+    function initAmbience() {
+      clouds = [];
+      for (var i = 0; i < 6; i++) {
+        clouds.push({
+          x: Math.random() * W,
+          y: 30 + Math.random() * (H * 0.5),
+          s: 0.6 + Math.random() * 0.9,
+          speed: 8 + Math.random() * 14
+        });
+      }
+      leaves = [];
+      for (var j = 0; j < 10; j++) {
+        leaves.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 3,
+          size: 4 + Math.random() * 4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      windLines = [];
+      for (var k = 0; k < 12; k++) {
+        windLines.push({
+          x: Math.random() * W,
+          y: 50 + Math.random() * (H - 120),
+          len: 30 + Math.random() * 55,
+          alpha: 0.15 + Math.random() * 0.25
+        });
+      }
+    }
+
+    // Wind Control
+    function pickNewWind() {
+      // -5.0 to +5.0 m/s
+      windTarget = Math.round((Math.random() * 10 - 5) * 10) / 10;
+      windTimer = 6 + Math.random() * 4; // 6-10s
+      // Occasional gust
+      if (Math.random() < 0.28) {
+        gustTimer = 2.0 + Math.random() * 1.5;
+        gustOffset = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.6);
+        addFloatingText(W / 2, 110, "突風注意！", "#ffe066", 1.2);
+      }
+    }
+
+    // Start / Retry Game
+    function startGame() {
+      Sound.resume();
+      state = "playing";
+      elapsedTime = 0;
+      closedCount = 0;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      farts = [];
+      particles = [];
+      floatingTexts = [];
+      player.x = W / 2;
+      player.charging = false;
+      player.charge = 0;
+      player.recoil = 0;
+      keys.left = false;
+      keys.right = false;
+      pointerDragging = false;
+      pointerTargetX = null;
+
+      for (var i = 0; i < windows.length; i++) {
+        windows[i].open = false;
+        windows[i].openTimer = 0;
+        windows[i].closingAnim = 0;
+        windows[i].hitFlash = 0;
+      }
+
+      // Initial gentle wind
+      windTarget = Math.round(((Math.random() * 4 - 2)) * 10) / 10;
+      wind = windTarget;
+      windTimer = 7.0;
+      gustTimer = 0;
+      gustOffset = 0;
+
+      // Immediately open 1 window so player can shoot right away
+      spawnWindow();
+      spawnCooldown = 0.8;
+
+      titleOverlay.classList.add("hidden");
+      resultOverlay.classList.add("hidden");
+      updateHUD();
+    }
+
+    function finishGame() {
+      state = "result";
+      Sound.playClear();
+      var isNew = false;
+      if (bestTime === null || elapsedTime < bestTime) {
+        bestTime = elapsedTime;
+        saveBestTime(bestTime);
+        isNew = true;
+      }
+      updateBestDisplay();
+
+      resTime.textContent = elapsedTime.toFixed(2) + "秒";
+      resBest.textContent = (bestTime !== null ? bestTime.toFixed(2) : "--.--") + "秒";
+      resCombo.textContent = String(maxCombo);
+      resScore.textContent = String(score);
+      newRecordBadge.style.display = isNew ? "inline-block" : "none";
+      resultOverlay.classList.remove("hidden");
+    }
+
+    function spawnWindow() {
+      var closedList = [];
+      for (var i = 0; i < windows.length; i++) {
+        if (!windows[i].open && windows[i].closingAnim <= 0) {
+          closedList.push(windows[i]);
+        }
+      }
+      if (closedList.length === 0) return;
+      var pick = closedList[Math.floor(Math.random() * closedList.length)];
+      pick.open = true;
+      pick.maxOpenTime = 7.0 + Math.random() * 3.5; // 7 to 10.5s
+      pick.openTimer = pick.maxOpenTime;
+      pick.faceType = Math.floor(Math.random() * 4);
+    }
+
+    function countOpenWindows() {
+      var cnt = 0;
+      for (var i = 0; i < windows.length; i++) {
+        if (windows[i].open) cnt++;
+      }
+      return cnt;
+    }
+
+    // Shooting
+    function fireFart() {
+      if (state !== "playing") return;
+      if (farts.length >= 2) {
+        player.charging = false;
+        player.charge = 0;
+        return;
+      }
+      var isBig = player.charge >= 0.55;
+      var vy = isBig ? -145 : -185; // slow floaty upward speed
+      var radius = isBig ? 34 : 18;
+      var windFactor = isBig ? 0.62 : 1.0;
+
+      farts.push({
+        x: player.x,
+        y: player.y - 24,
+        vx: 0,
+        vy: vy,
+        radius: radius,
+        isBig: isBig,
+        windFactor: windFactor,
+        life: 6.5,
+        pierceLeft: isBig ? 2 : 1,
+        hitIds: [],
+        wobblePhase: Math.random() * Math.PI * 2
+      });
+
+      Sound.playFart(isBig);
+      player.recoil = isBig ? 10 : 5;
+
+      // Puff particles
+      var pCount = isBig ? 14 : 7;
+      for (var i = 0; i < pCount; i++) {
+        particles.push({
+          x: player.x + (Math.random() - 0.5) * 16,
+          y: player.y - 10,
+          vx: (Math.random() - 0.5) * (isBig ? 110 : 60),
+          vy: 20 + Math.random() * 50,
+          r: 4 + Math.random() * (isBig ? 8 : 5),
+          alpha: 0.9,
+          color: isBig ? "#b9ff4d" : "#a8d86b",
+          life: 0.4 + Math.random() * 0.3
+        });
+      }
+
+      player.charging = false;
+      player.charge = 0;
+    }
+
+    function addFloatingText(x, y, text, color, scale) {
+      floatingTexts.push({
+        x: x,
+        y: y,
+        text: text,
+        color: color || "#fff",
+        scale: scale || 1,
+        life: 0.9
+      });
+    }
+
+    // Input Binding (Single handler with double-fire guard)
+    function bindOnceTap(el, fn) {
+      var locked = false;
+      var handler = function(e) {
+        if (e) e.preventDefault();
+        if (locked) return;
+        locked = true;
+        fn();
+        setTimeout(function() { locked = false; }, 220);
+      };
+      el.addEventListener("pointerdown", handler);
+      el.addEventListener("click", handler);
+    }
+
+    bindOnceTap(startBtn, startGame);
+    bindOnceTap(retryBtn, startGame);
+
+    muteBtn.addEventListener("click", function() {
+      Sound.resume();
+      var m = Sound.toggleMute();
+      muteBtn.textContent = m ? "🔇 OFF" : "🔊 ON";
+    });
+
+    // Keyboard
+    window.addEventListener("keydown", function(e) {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keys.left = true;
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keys.right = true;
+      } else if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        if (state === "playing") {
+          e.preventDefault();
+          if (!player.charging) {
+            Sound.resume();
+            player.charging = true;
+            player.charge = 0;
+          }
+        }
+      }
+    });
+    window.addEventListener("keyup", function(e) {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        keys.left = false;
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keys.right = false;
+      } else if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        if (state === "playing" && player.charging) {
+          fireFart();
+        }
+      }
+    });
+
+    // On-screen buttons
+    function bindHold(el, onDown, onUp) {
+      el.addEventListener("pointerdown", function(e) {
+        e.preventDefault();
+        Sound.resume();
+        el.classList.add("active");
+        onDown();
+      });
+      var up = function(e) {
+        if (e) e.preventDefault();
+        el.classList.remove("active");
+        onUp();
+      };
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("pointerleave", up);
+    }
+
+    bindHold(btnLeft, function() { keys.left = true; }, function() { keys.left = false; });
+    bindHold(btnRight, function() { keys.right = true; }, function() { keys.right = false; });
+    bindHold(btnFire,
+      function() {
+        if (state === "playing" && !player.charging) {
+          player.charging = true;
+          player.charge = 0;
+        }
+      },
+      function() {
+        if (state === "playing" && player.charging) {
+          fireFart();
+        }
+      }
+    );
+
+    // Canvas Tap & Drag Move
+    canvas.addEventListener("pointerdown", function(e) {
+      if (state !== "playing") return;
+      Sound.resume();
+      var rect = canvas.getBoundingClientRect();
+      pointerDragging = true;
+      pointerTargetX = e.clientX - rect.left;
+    });
+    canvas.addEventListener("pointermove", function(e) {
+      if (!pointerDragging || state !== "playing") return;
+      var rect = canvas.getBoundingClientRect();
+      pointerTargetX = e.clientX - rect.left;
+    });
+    var endDrag = function() {
+      pointerDragging = false;
+      pointerTargetX = null;
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("pointerleave", endDrag);
+
+    // Update Loop
+    function update(dt) {
+      // Wind evolution
+      if (state === "playing") {
+        windTimer -= dt;
+        if (windTimer <= 0) {
+          pickNewWind();
+        }
+        if (gustTimer > 0) {
+          gustTimer -= dt;
+          if (gustTimer <= 0) gustOffset = 0;
+        }
+        var target = Math.max(-5.0, Math.min(5.0, windTarget + gustOffset));
+        wind += (target - wind) * Math.min(1, dt * 1.6);
+      } else {
+        wind += (0.8 - wind) * Math.min(1, dt * 0.5);
+      }
+
+      Sound.updateWind(Math.abs(wind), state === "playing");
+
+      // Ambient clouds / wind lines / leaves
+      for (var c = 0; c < clouds.length; c++) {
+        var cl = clouds[c];
+        cl.x += (cl.speed * 0.4 + wind * 18) * dt;
+        if (cl.x > W + 80) cl.x = -80;
+        if (cl.x < -80) cl.x = W + 80;
+      }
+      for (var l = 0; l < leaves.length; l++) {
+        var lf = leaves[l];
+        lf.phase += dt * 3;
+        lf.x += (wind * 32 + Math.sin(lf.phase) * 16) * dt;
+        lf.y += (24 + Math.cos(lf.phase * 0.8) * 12) * dt;
+        lf.rot += (lf.vrot + wind * 0.8) * dt;
+        if (lf.y > H + 20) { lf.y = -20; lf.x = Math.random() * W; }
+        if (lf.x > W + 20) lf.x = -20;
+        if (lf.x < -20) lf.x = W + 20;
+      }
+      for (var wl = 0; wl < windLines.length; wl++) {
+        var line = windLines[wl];
+        line.x += wind * 75 * dt;
+        if (line.x > W + 60) line.x = -60;
+        if (line.x < -60) line.x = W + 60;
+      }
+
+      if (state !== "playing") return;
+
+      // Timer
+      elapsedTime += dt;
+
+      // Player Movement (nearly full width)
+      var moveDir = 0;
+      if (keys.left) moveDir -= 1;
+      if (keys.right) moveDir += 1;
+      if (moveDir !== 0) {
+        player.x += moveDir * player.speed * dt;
+        pointerTargetX = null;
+      } else if (pointerTargetX !== null) {
+        var diff = pointerTargetX - player.x;
+        var maxStep = player.speed * 1.45 * dt;
+        if (Math.abs(diff) <= maxStep) {
+          player.x = pointerTargetX;
+        } else {
+          player.x += Math.sign(diff) * maxStep;
+        }
+      }
+      player.x = Math.max(22, Math.min(W - 22, player.x));
+
+      if (player.recoil > 0) {
+        player.recoil = Math.max(0, player.recoil - dt * 32);
+      }
+
+      // Charge
+      if (player.charging) {
+        player.charge = Math.min(1, player.charge + dt * 1.15);
+      }
+
+      // Window Spawning (early max 1, later max 2)
+      var maxSimultaneous = closedCount < 6 ? 1 : 2;
+      spawnCooldown -= dt;
+      if (spawnCooldown <= 0 && countOpenWindows() < maxSimultaneous) {
+        spawnWindow();
+        spawnCooldown = 0.9 + Math.random() * 1.0;
+      }
+
+      // Update Windows
+      for (var i = 0; i < windows.length; i++) {
+        var win = windows[i];
+        if (win.closingAnim > 0) {
+          win.closingAnim = Math.max(0, win.closingAnim - dt * 3.5);
+        }
+        if (win.hitFlash > 0) {
+          win.hitFlash = Math.max(0, win.hitFlash - dt * 4);
+        }
+        if (win.open) {
+          win.openTimer -= dt;
+          if (win.openTimer <= 0) {
+            win.open = false;
+            combo = 0;
+            addFloatingText(win.x + win.w / 2, win.y + win.h / 2, "閉められた…", "#ffaaaa", 0.9);
+          }
+        }
+      }
+
+      // Update Farts
+      for (var f = farts.length - 1; f >= 0; f--) {
+        var fart = farts[f];
+        fart.life -= dt;
+        fart.wobblePhase += dt * 7;
+        // Horizontal wind acceleration
+        fart.vx += wind * WIND_ACCEL_SCALE * fart.windFactor * dt;
+        // Gentle air drag
+        fart.vx *= Math.pow(0.88, dt);
+        fart.x += fart.vx * dt;
+        fart.y += fart.vy * dt;
+
+        // Trail particle
+        if (Math.random() < 0.55) {
+          particles.push({
+            x: fart.x + (Math.random() - 0.5) * fart.radius * 0.9,
+            y: fart.y + fart.radius * 0.4,
+            vx: -wind * 5 + (Math.random() - 0.5) * 20,
+            vy: 15 + Math.random() * 20,
+            r: 3 + Math.random() * (fart.isBig ? 7 : 4),
+            alpha: 0.65,
+            color: fart.isBig ? "#b9ff4d" : "#a3d95f",
+            life: 0.35 + Math.random() * 0.25
+          });
+        }
+
+        // Collision with open windows
+        for (var w = 0; w < windows.length; w++) {
+          var targetWin = windows[w];
+          if (!targetWin.open) continue;
+          if (fart.hitIds.indexOf(w) !== -1) continue;
+
+          // Circle vs Rect
+          var cx = Math.max(targetWin.x, Math.min(fart.x, targetWin.x + targetWin.w));
+          var cy = Math.max(targetWin.y, Math.min(fart.y, targetWin.y + targetWin.h));
+          var dx = fart.x - cx;
+          var dy = fart.y - cy;
+          if (dx * dx + dy * dy <= fart.radius * fart.radius) {
+            // HIT!
+            targetWin.open = false;
+            targetWin.closingAnim = 1.0;
+            targetWin.hitFlash = 1.0;
+            fart.hitIds.push(w);
+            fart.pierceLeft--;
+
+            closedCount++;
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            var pts = (fart.isBig ? 150 : 100) + combo * 25;
+            score += pts;
+
+            Sound.playHit();
+            Sound.playSlam();
+
+            addFloatingText(
+              targetWin.x + targetWin.w / 2,
+              targetWin.y + targetWin.h / 2,
+              "パタン！ +" + pts,
+              combo >= 3 ? "#ffdf40" : "#ffffff",
+              fart.isBig ? 1.25 : 1.05
+            );
+
+            // Burst particles
+            for (var p = 0; p < 12; p++) {
+              particles.push({
+                x: targetWin.x + targetWin.w / 2,
+                y: targetWin.y + targetWin.h / 2,
+                vx: (Math.random() - 0.5) * 180,
+                vy: (Math.random() - 0.5) * 180,
+                r: 3 + Math.random() * 6,
+                alpha: 1,
+                color: p % 2 === 0 ? "#d9ff66" : "#fff5b8",
+                life: 0.35 + Math.random() * 0.25
+              });
+            }
+
+            if (closedCount >= TARGET_CLOSES) {
+              updateHUD();
+              finishGame();
+              return;
+            }
+            if (fart.pierceLeft <= 0) break;
+          }
+        }
+
+        if (fart.pierceLeft <= 0 || fart.life <= 0 || fart.y < -60 || fart.x < -80 || fart.x > W + 80) {
+          farts.splice(f, 1);
+        }
+      }
+
+      // Particles
+      for (var pi = particles.length - 1; pi >= 0; pi--) {
+        var pt = particles[pi];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.alpha = Math.max(0, pt.life * 2);
+        if (pt.life <= 0) particles.splice(pi, 1);
+      }
+
+      // Floating texts
+      for (var ti = floatingTexts.length - 1; ti >= 0; ti--) {
+        var ft = floatingTexts[ti];
+        ft.life -= dt;
+        ft.y -= 34 * dt;
+        if (ft.life <= 0) floatingTexts.splice(ti, 1);
+      }
+
+      updateHUD();
+    }
+
+    function updateHUD() {
+      hudTime.textContent = elapsedTime.toFixed(2);
+      hudRemain.textContent = String(Math.max(0, TARGET_CLOSES - closedCount));
+
+      var absW = Math.abs(wind);
+      windSpeedEl.textContent = absW.toFixed(1) + "m/s";
+      if (absW < 0.2) {
+        windArrow.style.transform = "rotate(0deg)";
+        windArrow.textContent = "・";
+      } else if (wind > 0) {
+        windArrow.textContent = "➡";
+        windArrow.style.transform = "scale(" + (0.9 + absW / 12) + ")";
+      } else {
+        windArrow.textContent = "⬅";
+        windArrow.style.transform = "scale(" + (0.9 + absW / 12) + ")";
+      }
+
+      var pct = Math.min(50, (absW / 5.0) * 50);
+      if (wind >= 0) {
+        windMeterFill.style.left = "50%";
+        windMeterFill.style.width = pct + "%";
+      } else {
+        windMeterFill.style.left = (50 - pct) + "%";
+        windMeterFill.style.width = pct + "%";
+      }
+      if (absW >= 3.5) {
+        windMeterFill.style.background = "#ff5555";
+      } else if (absW >= 2.0) {
+        windMeterFill.style.background = "#ffcc00";
+      } else {
+        windMeterFill.style.background = "#4ce08a";
+      }
+    }
+
+    // Draw Loop
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Sky gradient
+      var sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#49b3e8");
+      sky.addColorStop(0.75, "#c5ecfc");
+      sky.addColorStop(1, "#7cc46e");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Clouds
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      for (var c = 0; c < clouds.length; c++) {
+        var cl = clouds[c];
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y, 18 * cl.s, 0, Math.PI * 2);
+        ctx.arc(cl.x + 18 * cl.s, cl.y - 6 * cl.s, 22 * cl.s, 0, Math.PI * 2);
+        ctx.arc(cl.x + 38 * cl.s, cl.y, 16 * cl.s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Wind lines
+      if (Math.abs(wind) >= 0.4) {
+        ctx.strokeStyle = "rgba(255,255,255," + Math.min(0.45, Math.abs(wind) / 10) + ")";
+        ctx.lineWidth = 2;
+        for (var wl = 0; wl < windLines.length; wl++) {
+          var line = windLines[wl];
+          ctx.beginPath();
+          ctx.moveTo(line.x, line.y);
+          ctx.lineTo(line.x + line.len * Math.sign(wind), line.y);
+          ctx.stroke();
+        }
+      }
+
+      // Ground
+      ctx.fillStyle = "#5aa34e";
+      ctx.fillRect(0, H - 56, W, 56);
+      ctx.fillStyle = "#b7b2a6";
+      ctx.fillRect(0, H - 22, W, 22);
+
+      // Mansion Building
+      ctx.fillStyle = "#d9c2a3";
+      ctx.strokeStyle = "#8a6d4b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(building.x, building.y, building.w, building.h, [10, 10, 0, 0]);
+      ctx.fill();
+      ctx.stroke();
+
+      // Roof cap
+      ctx.fillStyle = "#6a7b8c";
+      ctx.fillRect(building.x - 10, building.y - 14, building.w + 20, 16);
+
+      // Windows (3x5)
+      for (var i = 0; i < windows.length; i++) {
+        var win = windows[i];
+        // Frame
+        ctx.fillStyle = "#52463a";
+        ctx.fillRect(win.x - 3, win.y - 3, win.w + 6, win.h + 6);
+
+        if (win.open) {
+          // Dark interior
+          ctx.fillStyle = "#1d2633";
+          ctx.fillRect(win.x, win.y, win.w, win.h);
+
+          // Comical neighbor peeking out
+          var cx = win.x + win.w / 2;
+          var cy = win.y + win.h * 0.56;
+          ctx.fillStyle = ["#ffd1b3", "#f7c299", "#ffe0cc", "#f0b892"][win.faceType];
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.min(win.w, win.h) * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eyes
+          ctx.fillStyle = "#222";
+          ctx.beginPath();
+          ctx.arc(cx - 5, cy - 2, 2.2, 0, Math.PI * 2);
+          ctx.arc(cx + 5, cy - 2, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          // Open mouth
+          ctx.fillStyle = "#d94f4f";
+          ctx.beginPath();
+          ctx.arc(cx, cy + 6, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Open timer bar on top of window
+          var ratio = Math.max(0, win.openTimer / win.maxOpenTime);
+          ctx.fillStyle = "rgba(0,0,0,0.45)";
+          ctx.fillRect(win.x, win.y - 9, win.w, 5);
+          ctx.fillStyle = ratio > 0.35 ? "#4ce08a" : "#ff5555";
+          ctx.fillRect(win.x, win.y - 9, win.w * ratio, 5);
+        } else {
+          // Closed glass window
+          ctx.fillStyle = win.hitFlash > 0 ? "#ffffaa" : "#7ec8e3";
+          ctx.fillRect(win.x, win.y, win.w, win.h);
+          // Reflection slash
+          ctx.fillStyle = "rgba(255,255,255,0.42)";
+          ctx.beginPath();
+          ctx.moveTo(win.x + 6, win.y + win.h - 6);
+          ctx.lineTo(win.x + win.w * 0.45, win.y + 4);
+          ctx.lineTo(win.x + win.w * 0.65, win.y + 4);
+          ctx.lineTo(win.x + 18, win.y + win.h - 6);
+          ctx.closePath();
+          ctx.fill();
+          // Cross pane
+          ctx.strokeStyle = "#52463a";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(win.x + win.w / 2, win.y);
+          ctx.lineTo(win.x + win.w / 2, win.y + win.h);
+          ctx.stroke();
+        }
+      }
+
+      // Wind-curved Prediction Trajectory (Dotted Guide)
+      if (state === "playing") {
+        var previewBig = player.charge >= 0.55;
+        var simX = player.x;
+        var simY = player.y - 24;
+        var simVx = 0;
+        var simVy = previewBig ? -145 : -185;
+        var simWf = previewBig ? 0.62 : 1.0;
+        var stepDt = 0.08;
+
+        ctx.fillStyle = previewBig ? "rgba(185, 255, 77, 0.85)" : "rgba(255, 255, 255, 0.72)";
+        for (var s = 0; s < 26; s++) {
+          simVx += wind * WIND_ACCEL_SCALE * simWf * stepDt;
+          simVx *= Math.pow(0.88, stepDt);
+          simX += simVx * stepDt;
+          simY += simVy * stepDt;
+          if (simY < building.y - 20) break;
+          if (s % 2 === 0) {
+            ctx.beginPath();
+            ctx.arc(simX, simY, previewBig ? 4.2 : 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // Fart Projectiles
+      for (var f = 0; f < farts.length; f++) {
+        var fart = farts[f];
+        var wob = Math.sin(fart.wobblePhase) * 2.5;
+        var grd = ctx.createRadialGradient(fart.x, fart.y, 2, fart.x, fart.y, fart.radius + wob);
+        if (fart.isBig) {
+          grd.addColorStop(0, "#e6ff7a");
+          grd.addColorStop(0.6, "#88d92b");
+          grd.addColorStop(1, "rgba(110, 190, 20, 0.15)");
+        } else {
+          grd.addColorStop(0, "#d8f582");
+          grd.addColorStop(0.65, "#8bc445");
+          grd.addColorStop(1, "rgba(100, 160, 40, 0.12)");
+        }
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(fart.x, fart.y, fart.radius + wob, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute swirl
+        ctx.strokeStyle = "rgba(40, 80, 15, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fart.x, fart.y, fart.radius * 0.42, fart.wobblePhase, fart.wobblePhase + Math.PI * 1.3);
+        ctx.stroke();
+      }
+
+      // Player Character (Comical butt-up sniper pose!)
+      var px = player.x;
+      var py = player.y + player.recoil;
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Charge aura
+      if (player.charging) {
+        var cRad = 24 + player.charge * 18;
+        ctx.fillStyle = player.charge >= 0.55 ? "rgba(185, 255, 77, 0.4)" : "rgba(255, 230, 100, 0.25)";
+        ctx.beginPath();
+        ctx.arc(0, -14, cRad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Legs
+      ctx.fillStyle = "#345995";
+      ctx.fillRect(-13, -4, 9, 18);
+      ctx.fillRect(4, -4, 9, 18);
+      // Body / Pants
+      ctx.fillStyle = "#ff7b54";
+      ctx.beginPath();
+      ctx.arc(0, -16, 17, 0, Math.PI * 2);
+      ctx.fill();
+      // Butt cheeks (aiming upward)
+      ctx.fillStyle = "#345995";
+      ctx.beginPath();
+      ctx.arc(-6, -24, 9, 0, Math.PI * 2);
+      ctx.arc(6, -24, 9, 0, Math.PI * 2);
+      ctx.fill();
+      // Head band / cap
+      ctx.fillStyle = "#ffe066";
+      ctx.fillRect(-10, -10, 20, 5);
+
+      ctx.restore();
+
+      // Leaves
+      ctx.fillStyle = "#79c246";
+      for (var l = 0; l < leaves.length; l++) {
+        var lf = leaves[l];
+        ctx.save();
+        ctx.translate(lf.x, lf.y);
+        ctx.rotate(lf.rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lf.size, lf.size * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Particles
+      for (var pi = 0; pi < particles.length; pi++) {
+        var pt = particles[pi];
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating Texts
+      for (var ti = 0; ti < floatingTexts.length; ti++) {
+        var ft = floatingTexts[ti];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life * 1.3);
+        ctx.font = "bold " + Math.round(16 * ft.scale) + "px sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(0,0,0,0.65)";
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // Main always-running requestAnimationFrame loop
+    var lastTime = performance.now();
+    function loop(now) {
+      var dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Init
+    loadBestTime();
+    resizeCanvas();
+    initAmbience();
+    window.addEventListener("resize", resizeCanvas);
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
